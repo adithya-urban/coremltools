@@ -19,7 +19,8 @@ jobs:
           python-version: "3.12"
           architecture: arm64
       - name: Install pinned dependencies
-        run: python -m pip --disable-pip-version-check install --only-binary=:all: coremltools==9.0 numpy==2.4.6
+        run: >-
+          python -m pip --disable-pip-version-check install --only-binary=:all: coremltools==9.0 numpy==2.4.6
       - name: Check both synthetic packages on CPU_ONLY
         working-directory: probe
         shell: bash
