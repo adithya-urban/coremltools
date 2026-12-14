@@ -1,4 +1,4 @@
-name: Core ML 2945 native CPU probe
+name: Core ML 2945 macOS end-to-end probe
 'on':
   push:
     branches: [coreml2945-macos-probe]
@@ -6,9 +6,16 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: macos-latest
-    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     env:
+      JAX_PLATFORMS: cpu
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -16,23 +23,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           architecture: arm64
-      - name: Install pinned dependencies
+      - name: Install pinned conversion dependencies
         run: >-
-          python -m pip --disable-pip-version-check install --only-binary=:all: coremltools==9.0 numpy==2.4.6
-      - name: Check both synthetic packages on CPU_ONLY
+          python -m pip --disable-pip-version-check install --only-binary=:all:
+          coremltools==9.0 numpy==2.4.6 jax==0.10.2 jaxlib==0.10.2 stablehlo-coreml==0.1.6
+      - name: Generate and run both Core ML pipelines
         working-directory: probe
-        shell: bash
         run: |
           sw_vers
           uname -m
-          if python verify_on_macos.py reproduce 2>&1 | tee outcome.log; then
-            echo "RESULT: NaN reproduced only with loop-invariant elimination enabled"
-          elif grep -Fq 'AssertionError: The pass-enabled package did not reproduce the reported NaN.' outcome.log; then
-            python verify_on_macos.py verify
-            echo "RESULT: both packages agreed with the reference"
-          else
-            echo "RESULT: the probe could not complete"
-            exit 1
-          fi
+          python --version
+          python end_to_end.py
