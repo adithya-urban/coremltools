@@ -1,0 +1,42 @@
+name: Core ML 2945 native CPU probe
+on:
+  push:
+    branches: [coreml2945-macos-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'adithya-urban/coremltools'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.12"
+          architecture: arm64
+      - name: Install pinned dependencies
+        run: python -m pip --disable-pip-version-check install --only-binary=:all: coremltools==9.0 numpy==2.4.6
+      - name: Check both synthetic packages on CPU_ONLY
+        working-directory: probe
+        shell: bash
+        run: |
+          sw_vers
+          uname -m
+          if python verify_on_macos.py reproduce 2>&1 | tee outcome.log; then
+            echo "RESULT: NaN reproduced only with loop-invariant elimination enabled"
+          elif grep -Fq 'AssertionError: The pass-enabled package did not reproduce the reported NaN.' outcome.log; then
+            python verify_on_macos.py verify
+            echo "RESULT: both packages agreed with the reference"
+          else
+            echo "RESULT: the probe could not complete"
+            exit 1
+          fi
