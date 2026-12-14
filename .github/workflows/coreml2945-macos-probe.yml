@@ -1,17 +1,12 @@
 name: Core ML 2945 native CPU probe
-on:
+'on':
   push:
     branches: [coreml2945-macos-probe]
 permissions:
   contents: read
 jobs:
   probe:
-    if: github.repository == 'adithya-urban/coremltools'
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-26, macos-15]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-latest
     timeout-minutes: 12
     env:
       PYTHONUNBUFFERED: "1"
